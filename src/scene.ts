@@ -1,39 +1,25 @@
 // Draws the cooking scene on a canvas for a given time in the timeline.
 // The dish: chinese crystal shrimp dumplings (har gow / 蝦餃).
 
-import { clamp01, ease, pleatCount, prawnLanding, steamed, wispOffset, wrapShape } from './anim';
+import {
+  clamp01,
+  clusterSpot,
+  ease,
+  easeBack,
+  fillShape,
+  fillingSpot,
+  prawnDropAt,
+  rollShape,
+  steamed,
+  wispOffset,
+  wrapShape,
+} from './anim';
+import { drawDumpling, drawDumplingSitting, drawFillingMass, drawPrawn, drawPrawnPiece } from './food';
+import { barrel, contact, gloss, litEllipse, rgba, TAU } from './shade';
 import { STEP_STARTS, STEPS } from './recipe';
 
-const PRAWN_COUNT = 12;
-
-const C = {
-  board: '#c89a63',
-  boardEdge: '#a97e4a',
-  dough: '#f3e9d4',
-  doughEdge: '#dccfb2',
-  wrapper: 'rgba(245, 236, 216, ALPHA)',
-  pleat: '#e8dcc0',
-  prawnRaw: '#b9b3ac',
-  prawnRawHi: '#cdc7bf',
-  prawnCooked: '#ff9d7e',
-  prawnCookedHi: '#ffb894',
-  filling: '#8fa05a',
-  bamboo: '#d8b271',
-  bambooDark: '#b98f4e',
-  steam: 'rgba(255, 255, 255, ALPHA)',
-  plate: '#eef1f4',
-  plateRim: '#d4dae0',
-  soy: '#3a2519',
-};
-
-function mix(a: string, b: string, t: number): string {
-  const pa = parseInt(a.slice(1), 16);
-  const pb = parseInt(b.slice(1), 16);
-  const r = Math.round(((pa >> 16) & 255) + (((pb >> 16) & 255) - ((pa >> 16) & 255)) * t);
-  const g = Math.round(((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * t);
-  const bl = Math.round((pa & 255) + ((pb & 255) - (pa & 255)) * t);
-  return `rgb(${r},${g},${bl})`;
-}
+const WHOLE_PRAWNS = 6;
+const PIECES = 12;
 
 export interface SceneState {
   time: number; // seconds along the whole timeline
@@ -43,23 +29,21 @@ export interface SceneState {
 export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, state: SceneState): void {
   const t = state.time;
   const idx = stepIndex(t);
-  const local = t - STEP_STARTS[idx]!; // time inside the current step
+  const local = t - STEP_STARTS[idx]!;
 
   ctx.clearRect(0, 0, w, h);
 
-  // Warm background.
-  const grad = ctx.createRadialGradient(w / 2, h * 0.45, 60, w / 2, h / 2, Math.max(w, h) * 0.8);
-  grad.addColorStop(0, '#fdf6e9');
-  grad.addColorStop(1, '#f3e6cf');
-  ctx.fillStyle = grad;
+  // Kitchen light falling on a warm counter.
+  const bg = ctx.createRadialGradient(w * 0.5, h * 0.34, 40, w * 0.5, h * 0.62, Math.max(w, h) * 0.85);
+  bg.addColorStop(0, '#fff8ec');
+  bg.addColorStop(0.55, '#f7ecd8');
+  bg.addColorStop(1, '#e8d5b6');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  const cx = w / 2;
-  const cy = h / 2 + 10;
   const scale = Math.min(w, h) / 420;
-
   ctx.save();
-  ctx.translate(cx, cy);
+  ctx.translate(w / 2, h / 2 + 8);
   ctx.scale(scale, scale);
 
   switch (idx) {
@@ -91,404 +75,429 @@ function stepIndex(t: number): number {
 }
 
 // ---------------------------------------------------------------- step 0
+// The dough ball is pressed flat, then rolled thin under a wooden pin.
 
 function drawWrapperStep(ctx: CanvasRenderingContext2D, t: number): void {
-  // A ball of dough on the board that is pressed flat into a wrapper.
   drawBoard(ctx);
-  const flatten = ease(t, 0.5, 2.6);
-  const roll = ease(t, 3.0, 5.4);
+  const s = rollShape(t);
 
-  if (flatten < 1) {
-    // ball squashing down
-    const r = 46 - 10 * flatten;
-    ctx.fillStyle = C.dough;
-    ctx.strokeStyle = C.doughEdge;
-    ctx.lineWidth = 3;
+  // flour dust on the board
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  for (let k = 0; k < 16; k++) {
+    const p = clusterSpot(k, 128, 0.62);
+    ctx.fillStyle = 'rgba(255, 252, 244, 0.5)';
     ctx.beginPath();
-    ctx.ellipse(0, 10 * flatten, r * (1 + flatten * 0.7), r * (1 - flatten * 0.45), 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y + 6, 5 + (k % 3) * 3, 2 + (k % 2) * 1.5, k, 0, TAU);
     ctx.fill();
-    ctx.stroke();
-  } else {
-    // flat disc, rolled thinner and wider
-    const rx = 66 + roll * 44;
-    const ry = 26 + roll * 18;
-    ctx.fillStyle = C.dough;
-    ctx.strokeStyle = C.doughEdge;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (roll > 0.4) {
-      // rolling pin sweeping across
-      const px = Math.sin(roll * Math.PI * 3) * 40;
-      ctx.save();
-      ctx.translate(px, 0);
-      ctx.fillStyle = C.bambooDark;
-      ctx.fillRect(-52, -8, 104, 16);
-      ctx.fillStyle = C.bamboo;
-      ctx.fillRect(-46, -10, 92, 20);
-      ctx.restore();
+  }
+  ctx.restore();
+
+  const rx = (46 + s.squash * 18) * (1 + s.roll * 0.62);
+  const ry = (44 - s.squash * 26) * (1 + s.roll * 0.28) + 6;
+  const y = 6 - s.squash * 4;
+
+  contact(ctx, 0, y + ry * 0.75, rx * 1.05, ry * 0.4, 0.24);
+  litEllipse(ctx, 0, y, rx, ry, '#fdf8ee', '#f0e6d1', '#cbb894', -0.36, 1.3);
+  // rolled edge: a slightly firmer rim once the pin has been over it
+  ctx.strokeStyle = rgba('#c2ad87', 0.5 + s.roll * 0.4);
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(0, y, rx, ry, 0, 0, TAU);
+  ctx.stroke();
+  gloss(ctx, 0, y, rx * 0.8, ry * 0.8, 0.5, 0.4);
+
+  // flour puff kicked up by each pass of the pin
+  if (s.puff > 0.05) {
+    for (let k = 0; k < 5; k++) {
+      const px = s.pinX + (k - 2) * 22;
+      const a = s.puff * 0.28 * (1 - Math.abs(k - 2) / 3);
+      ctx.fillStyle = `rgba(255, 253, 248, ${a})`;
+      ctx.beginPath();
+      ctx.ellipse(px, y - ry * 0.5 - k * 3, 16, 9, 0, 0, TAU);
+      ctx.fill();
     }
+  }
+
+  // the pin: barrel plus handles, resting on the dough, lifting away at the end
+  if (s.pinOn > 0.01) {
+    const lift = (1 - s.pinOn) * 70;
+    const py = y - ry * 0.62 - 12 - lift;
+    ctx.save();
+    ctx.globalAlpha = clamp01(0.2 + s.pinOn);
+    contact(ctx, s.pinX, y - ry * 0.45 - lift * 0.15, 60, 9, 0.18 * s.pinOn);
+    ctx.translate(s.pinX, py);
+    barrel(ctx, 0, 0, 132, 26, '#e8c48f', '#9c7038');
+    // wood grain
+    ctx.strokeStyle = 'rgba(120, 86, 44, 0.28)';
+    ctx.lineWidth = 1.2;
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.moveTo(-60, -8 + k * 7);
+      ctx.bezierCurveTo(-20, -10 + k * 7, 20, -6 + k * 7, 60, -8 + k * 7);
+      ctx.stroke();
+    }
+    // handles
+    barrel(ctx, -84, 0, 40, 13, '#d9b483', '#8d6531');
+    barrel(ctx, 84, 0, 40, 13, '#d9b483', '#8d6531');
+    ctx.restore();
   }
 }
 
 // ---------------------------------------------------------------- step 1
+// Prawns drop into a bowl, get chopped with a cleaver, then folded into a mass.
 
 function drawFillingStep(ctx: CanvasRenderingContext2D, t: number): void {
-  // A bowl; prawns drop in and are chopped and mixed.
+  const s = fillShape(t);
+
   drawBowl(ctx);
-  const drop = ease(t, 0.3, 2.4);
-  const chop = ease(t, 2.6, 4.8);
 
-  for (let k = 0; k < PRAWN_COUNT; k++) {
-    const landing = prawnLanding(k, 0);
-    const fallStart = k * 0.14;
-    const f = clamp01((t - fallStart) / 1.1) * drop;
-    const y = landing.y - (1 - f) * 160;
-    const wob = Math.sin(t * 3 + k) * (1 - f) * 6;
-    drawPrawn(ctx, landing.x + wob, y, 10 - chop * 3, 0, mix(C.prawnRaw, C.prawnRawHi, (k % 3) / 3));
+  // contents clipped to the bowl mouth
+  ctx.save();
+  bowlMouth(ctx);
+  ctx.clip();
+
+  if (s.mix < 0.08) {
+    for (let k = 0; k < WHOLE_PRAWNS; k++) {
+      const at = prawnDropAt(k);
+      const f = easeBack(t, at, at + 0.55);
+      if (f <= 0) continue;
+      const spot = clusterSpot(k, 52, 0.5);
+      const y = spot.y - (1 - f) * 190;
+      drawPrawn(ctx, spot.x, y, 15 * (1 - s.chop * 0.55), spot.x * 0.012 + k * 0.4, 0);
+    }
+    // chopped pieces replacing the whole ones as the cleaver works
+    if (s.chop > 0) {
+      ctx.globalAlpha = s.chop;
+      for (let k = 0; k < PIECES; k++) {
+        const spot = clusterSpot(k, 54, 0.5);
+        const jitter = Math.sin(t * 7 + k * 2) * 2.5 * s.knifeDown;
+        drawPrawnPiece(ctx, spot.x, spot.y + jitter, 7, k, 0);
+      }
+      ctx.globalAlpha = 1;
+    }
+  } else {
+    drawFillingMass(ctx, 0, 4, 74, 26, 0, t);
   }
+  ctx.restore();
 
-  if (chop > 0.2) {
-    // knife rocking over the bowl
-    const rock = Math.sin(t * 10) * 0.12;
+  // cleaver rocking over the bowl
+  if (s.chop > 0.02 && s.mix < 0.4) {
+    const rock = s.knifeDown * 0.16;
+    const lift = (1 - s.chop) * 26;
     ctx.save();
-    ctx.translate(0, -60 - (1 - chop) * 30);
+    ctx.translate(0, -74 - lift);
     ctx.rotate(rock);
-    ctx.fillStyle = '#c9ced4';
+    contact(ctx, 0, 60 - lift * 0.4, 56, 8, 0.16);
+    // blade
+    const steel = ctx.createLinearGradient(0, -18, 0, 16);
+    steel.addColorStop(0, '#f2f5f8');
+    steel.addColorStop(0.5, '#c3cbd4');
+    steel.addColorStop(1, '#8d97a3');
+    ctx.fillStyle = steel;
     ctx.beginPath();
-    ctx.moveTo(-60, 0);
-    ctx.lineTo(60, 0);
-    ctx.lineTo(52, 18);
-    ctx.lineTo(-60, 14);
+    ctx.moveTo(-62, -14);
+    ctx.lineTo(52, -18);
+    ctx.lineTo(52, 10);
+    ctx.quadraticCurveTo(0, 22, -62, 12);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#5b4633';
-    ctx.fillRect(56, -4, 34, 14);
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-62, 12);
+    ctx.quadraticCurveTo(0, 21, 52, 10);
+    ctx.stroke();
+    // handle
+    barrel(ctx, 74, -14, 46, 15, '#7d5c3c', '#4a3220');
+    ctx.restore();
+  }
+
+  // chopsticks stirring the mass together
+  if (s.mix > 0.05) {
+    const spin = s.mix * 4;
+    ctx.save();
+    ctx.translate(Math.cos(spin) * 12, -10 + Math.sin(spin) * 5);
+    ctx.rotate(-0.5);
+    ctx.strokeStyle = '#6f5136';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(96, -78);
+    ctx.moveTo(10, 4);
+    ctx.lineTo(104, -70);
+    ctx.stroke();
     ctx.restore();
   }
 }
 
 // ---------------------------------------------------------------- step 2
+// Filling goes on the wrapper, the flap folds over, pleats close along the seam.
 
 function drawWrapStep(ctx: CanvasRenderingContext2D, t: number): void {
   drawBoard(ctx);
-  const shape = wrapShape(t);
-  const rx = 110 * (0.6 + shape.flatten * 0.4);
-  const ry = 70 * (0.5 + shape.flatten * 0.5);
+  const s = wrapShape(t);
 
-  // wrapper
-  ctx.fillStyle = C.dough;
-  ctx.strokeStyle = C.doughEdge;
-  ctx.lineWidth = 3;
+  const rx = 104 * (0.55 + s.disc * 0.45);
+  const ry = 66 * (0.42 + s.disc * 0.58);
+
+  contact(ctx, 0, ry * 0.72, rx * 0.98, ry * 0.34, 0.22);
+  litEllipse(ctx, 0, 0, rx, ry, '#fdf8ee', '#f1e7d2', '#cbb894', -0.34, 1.3);
+  ctx.strokeStyle = rgba('#c2ad87', 0.6);
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
   ctx.stroke();
 
-  // filling: prawns + chopped greens appear in the middle
-  if (shape.fill > 0) {
+  // filling arriving from the bowl
+  if (s.mound < 1) {
+    for (let k = 0; k < PIECES; k++) {
+      const p = fillingSpot(k, t);
+      if (p.gone) continue;
+      drawPrawnPiece(ctx, p.x, p.y, 7, k, 0);
+    }
+  }
+  if (s.mound > 0) {
+    drawFillingMass(ctx, 0, -2, 40 * s.mound + 8, 20 * s.mound + 5, 0, t);
+  }
+
+  // the wrapper flap folding over the filling
+  if (s.flap > 0.02) {
     ctx.save();
-    ctx.globalAlpha = shape.fill;
-    for (let k = 0; k < PRAWN_COUNT; k++) {
-      const landing = prawnLanding(k, shape.fill);
-      drawPrawn(ctx, landing.x * shape.fill, landing.y * shape.fill, 8, 0, C.prawnRaw);
-    }
-    ctx.fillStyle = C.filling;
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2;
-      ctx.fillRect(Math.cos(a) * 30 - 2, Math.sin(a) * 18 - 2, 5, 4);
-    }
+    ctx.globalAlpha = clamp01(s.flap);
+    ctx.fillStyle = rgba('#f4ead6', 0.9);
+    ctx.beginPath();
+    ctx.moveTo(-rx, 0);
+    ctx.quadraticCurveTo(0, -ry * (0.4 + s.flap * 1.5), rx, 0);
+    ctx.quadraticCurveTo(0, ry * 0.5, -rx, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba('#c2ad87', 0.7);
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.restore();
   }
 
-  // pleats closing up around the filling
-  if (shape.pleat > 0) {
-    const n = pleatCount(t);
-    ctx.strokeStyle = C.pleat;
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    for (let k = 0; k < n; k++) {
-      const a = -Math.PI + (k / 11) * Math.PI * 2;
-      const r0 = 58 - shape.pleat * 26;
-      const r1 = 74 - shape.pleat * 40;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 * 0.62);
-      ctx.quadraticCurveTo(
-        Math.cos(a) * (r0 + r1) * 0.55 - 8,
-        Math.sin(a) * (r0 + r1) * 0.35,
-        Math.cos(a) * r1,
-        Math.sin(a) * r1 * 0.62 - shape.pleat * 10,
-      );
-      ctx.stroke();
-    }
-    // the dumpling body swelling as pleats close
-    if (shape.pleat > 0.5) {
-      const s = (shape.pleat - 0.5) * 2;
-      ctx.globalAlpha = s;
-      ctx.fillStyle = C.dough;
-      ctx.beginPath();
-      ctx.ellipse(0, -6 * s, 46, 34, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = C.doughEdge;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
+  // the dumpling body taking shape as the seam closes
+  if (s.seam > 0.02) {
+    drawDumplingSitting(ctx, 0, -6 * s.seam, 0.72 + s.seam * 0.28, 0, 0, s.pleats);
   }
 }
 
 // ---------------------------------------------------------------- step 3
+// In the basket: the skin turns from paste to glass, the prawns turn pink.
 
 function drawSteamStep(ctx: CanvasRenderingContext2D, t: number, state: SceneState): void {
   const total = STEPS[3]!.seconds;
-  const steam = state.done ? 1 : clamp01(t / (total * 0.85));
+  const steam = state.done ? 1 : clamp01(t / (total * 0.8));
   const { crystal, prawn } = steamed(steam);
 
+  // the pot of boiling water the basket stands in
+  litEllipse(ctx, 0, 74, 210, 54, '#8e9aa6', '#5f6b78', '#39424c', -0.3, 1.35);
   drawBasket(ctx);
 
-  // three dumplings in the basket
-  const spots = [
-    [-70, 12],
-    [62, 20],
-    [-4, -34],
+  const spots: [number, number][] = [
+    [-74, 8],
+    [66, 16],
+    [-4, -30],
   ];
-  for (const spot of spots) {
-    drawDumpling(ctx, spot[0]!, spot[1]!, 1, crystal, prawn, 0);
+  for (const [dx, dy] of spots) {
+    drawDumplingSitting(ctx, dx, dy, 0.94, crystal, prawn, 11);
   }
 
-  // steam wisps rising, thicker as steam progress grows
-  drawSteam(ctx, t, 0.35 + crystal * 0.65);
-
-  // label the transformation
-  if (crystal > 0.15 && crystal < 0.95) {
-    ctx.fillStyle = 'rgba(90, 70, 40, 0.85)';
-    ctx.font = 'italic 15px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('the wrapper turns to glass…', 0, 118);
-  }
+  drawSteam(ctx, t, 0.4 + crystal * 0.6, -10);
 }
 
-// ---------------------------------------------------------------- serve
+// ---------------------------------------------------------------- step 4
 
 function drawServeStep(ctx: CanvasRenderingContext2D, t: number, state: SceneState): void {
-  const arrive = ease(t, 0.4, 2.6);
+  const arrive = ease(t, 0.3, 2.4);
 
   // plate
-  ctx.fillStyle = C.plateRim;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 150, 58, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = C.plate;
-  ctx.beginPath();
-  ctx.ellipse(0, 4, 136, 50, 0, 0, Math.PI * 2);
-  ctx.fill();
+  contact(ctx, 0, 44, 170, 30, 0.3);
+  litEllipse(ctx, 0, 10, 158, 62, '#ffffff', '#e9eef3', '#b9c3cd', -0.32, 1.32);
+  litEllipse(ctx, 0, 4, 138, 52, '#ffffff', '#f4f7fa', '#cfd8e0', -0.3, 1.3);
+  gloss(ctx, 0, 4, 130, 46, 0.7, 0.3);
 
   // soy dish
-  ctx.fillStyle = '#fff';
-  ctx.strokeStyle = C.plateRim;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(150, 60, 34, 16, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = C.soy;
-  ctx.beginPath();
-  ctx.ellipse(150, 60, 26, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
+  contact(ctx, 152, 66, 40, 14, 0.26);
+  litEllipse(ctx, 152, 58, 38, 19, '#ffffff', '#eef1f5', '#bcc6d0', -0.3, 1.3);
+  litEllipse(ctx, 152, 56, 29, 14, '#5b3a24', '#33200f', '#1d1208', -0.34, 1.3);
+  gloss(ctx, 152, 56, 26, 12, 0.5, 0.3);
 
-  // dumplings slide onto the plate
-  const spots = [
-    [-78, 6],
-    [6, 26],
-    [70, -12],
+  const spots: [number, number][] = [
+    [-74, 10],
+    [4, 28],
+    [72, -8],
   ];
   for (let i = 0; i < spots.length; i++) {
-    const spot = spots[i]!;
-    const dx = spot[0]!;
-    const dy = spot[1]!;
-    const f = clamp01(arrive * 1.3 - i * 0.15);
-    const y = dy - (1 - f) * 120;
-    drawDumpling(ctx, dx, y, f, 1, 1, 0);
+    const [dx, dy] = spots[i]!;
+    const f = clamp01(arrive * 1.35 - i * 0.18);
+    if (f <= 0) continue;
+    drawDumplingSitting(ctx, dx, dy - (1 - f) * 130, 0.6 + f * 0.42, 1, 1, 11);
   }
 
-  // chopsticks
-  if (arrive > 0.8) {
-    ctx.strokeStyle = '#6b4f35';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(96, -70);
-    ctx.lineTo(20, 24);
-    ctx.moveTo(112, -62);
-    ctx.lineTo(38, 30);
-    ctx.stroke();
+  // chopsticks arriving, then lifting the last dumpling clear of the plate
+  const lift = ease(t, 3.2, 4.6);
+  const [gx, gy] = [72, -8 - lift * 54];
+  if (arrive > 0.55) {
+    ctx.save();
+    ctx.globalAlpha = clamp01((arrive - 0.55) / 0.3);
+    for (const [off, tilt] of [
+      [-9, -0.06],
+      [9, 0.05],
+    ] as [number, number][]) {
+      ctx.save();
+      ctx.translate(gx + off, gy + 6);
+      ctx.rotate(-0.62 + tilt + lift * 0.1);
+      barrel(ctx, 62, 0, 150, 8, '#8a6844', '#4e3620');
+      ctx.restore();
+    }
+    ctx.restore();
+    if (lift > 0.05) {
+      drawDumpling(ctx, gx, gy + 12, 0.9 + lift * 0.1, 1, 1, 11);
+    }
   }
 
-  if (state.done) {
-    drawSteam(ctx, t * 2, 0.5);
+  if (state.done || t > 4) {
+    drawSteam(ctx, t * 1.6, 0.5, -30);
   }
 }
 
-// ---------------------------------------------------------------- pieces
+// ---------------------------------------------------------------- props
 
 function drawBoard(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = C.boardEdge;
+  contact(ctx, 0, 96, 190, 34, 0.3);
+  litEllipse(ctx, 0, 22, 186, 126, '#d8ab74', '#bd8b52', '#8c6034', -0.3, 1.35);
+  litEllipse(ctx, 0, 12, 178, 118, '#e3bc85', '#c8965c', '#9c6c3c', -0.32, 1.32);
+  // grain
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  ctx.strokeStyle = '#8a5f31';
+  ctx.lineWidth = 1.6;
+  for (let k = 0; k < 7; k++) {
+    const y = -78 + k * 26;
+    ctx.beginPath();
+    ctx.moveTo(-170, y);
+    ctx.bezierCurveTo(-60, y + 7, 60, y - 7, 170, y + 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // rim light along the top edge
+  ctx.strokeStyle = 'rgba(255, 240, 210, 0.5)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(0, 16, 170, 118, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = C.board;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 170, 118, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.ellipse(0, 12, 174, 114, 0, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
 }
 
 function drawBowl(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = '#7d8a99';
+  contact(ctx, 0, 96, 130, 26, 0.3);
+  // body
   ctx.beginPath();
-  ctx.moveTo(-110, -20);
-  ctx.quadraticCurveTo(-100, 90, 0, 92);
-  ctx.quadraticCurveTo(100, 90, 110, -20);
+  ctx.moveTo(-116, -18);
+  ctx.quadraticCurveTo(-104, 96, 0, 100);
+  ctx.quadraticCurveTo(104, 96, 116, -18);
   ctx.closePath();
+  const g = ctx.createLinearGradient(-116, 0, 116, 90);
+  g.addColorStop(0, '#aab6c4');
+  g.addColorStop(0.4, '#7e8c9c');
+  g.addColorStop(1, '#4d5866');
+  ctx.fillStyle = g;
   ctx.fill();
-  ctx.fillStyle = '#95a3b2';
+  // rim
+  litEllipse(ctx, 0, -18, 116, 32, '#dfe6ee', '#a9b5c3', '#6f7c8b', -0.3, 1.3);
+  // inside
+  litEllipse(ctx, 0, -14, 100, 26, '#3f4a57', '#576372', '#78848f', -0.2, 1.2);
+  gloss(ctx, 0, -18, 112, 30, 0.5, 0.24);
+}
+
+/** The bowl's interior, as a path ready to clip contents into. */
+function bowlMouth(ctx: CanvasRenderingContext2D): void {
   ctx.beginPath();
-  ctx.ellipse(0, -20, 110, 30, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#5d6a78';
-  ctx.beginPath();
-  ctx.ellipse(0, -20, 96, 24, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.ellipse(0, -12, 98, 30, 0, 0, TAU);
+  ctx.closePath();
 }
 
 function drawBasket(ctx: CanvasRenderingContext2D): void {
-  // bamboo steamer
-  ctx.fillStyle = C.bambooDark;
+  contact(ctx, 0, 66, 190, 34, 0.34);
+  // side of the basket
+  const side = ctx.createLinearGradient(0, -10, 0, 60);
+  side.addColorStop(0, '#e0bd7f');
+  side.addColorStop(0.5, '#c39a56');
+  side.addColorStop(1, '#8e6a34');
+  ctx.fillStyle = side;
   ctx.beginPath();
-  ctx.ellipse(0, 34, 175, 62, 0, 0, Math.PI * 2);
+  ctx.moveTo(-180, 8);
+  ctx.lineTo(-180, 44);
+  ctx.quadraticCurveTo(0, 78, 180, 44);
+  ctx.lineTo(180, 8);
+  ctx.quadraticCurveTo(0, 42, -180, 8);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = C.bamboo;
-  ctx.beginPath();
-  ctx.ellipse(0, 22, 175, 62, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // slats
-  ctx.strokeStyle = C.bambooDark;
+  // woven bands on the side
+  ctx.strokeStyle = 'rgba(120, 84, 40, 0.35)';
   ctx.lineWidth = 3;
-  for (let k = -3; k <= 3; k++) {
+  for (let k = 0; k < 4; k++) {
+    const x = -135 + k * 90;
     ctx.beginPath();
-    ctx.moveTo(k * 42, 22 - Math.sqrt(Math.max(0, 1 - (k * 42 / 175) ** 2)) * 55);
-    ctx.lineTo(k * 42, 22 + Math.sqrt(Math.max(0, 1 - (k * 42 / 175) ** 2)) * 55);
+    ctx.moveTo(x, 16);
+    ctx.quadraticCurveTo(x + 10, 34, x, 52);
     ctx.stroke();
   }
-  ctx.strokeStyle = '#8a6a38';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.ellipse(0, 22, 172, 60, 0, 0, Math.PI * 2);
-  ctx.stroke();
-}
-
-function drawDumpling(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  crystal: number,
-  prawn: number,
-  _rot: number,
-): void {
+  // rim
+  litEllipse(ctx, 0, 8, 182, 64, '#f0d49b', '#d3ad6b', '#9a7238', -0.3, 1.32);
+  // base slats
+  litEllipse(ctx, 0, 16, 168, 54, '#c9a463', '#b18a4c', '#7e5a2c', -0.2, 1.25);
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(size, size);
-
-  const s = 1;
-  // body: a plump half-moon
   ctx.beginPath();
-  ctx.moveTo(-52 * s, 8 * s);
-  ctx.quadraticCurveTo(0, -52 * s, 52 * s, 8 * s);
-  ctx.quadraticCurveTo(0, 26 * s, -52 * s, 8 * s);
-  ctx.closePath();
-
-  // wrapper: from opaque dough to translucent crystal
-  const alpha = 0.97 - crystal * 0.72;
-  const base = mix('#f3e9d4', '#f7f2ea', crystal);
-  ctx.fillStyle = withAlpha(base, alpha);
-  ctx.fill();
-
-  // prawn showing through, more as it turns crystal and cooks
-  if (crystal > 0.1) {
-    ctx.save();
-    ctx.clip();
-    ctx.globalAlpha = crystal * (0.5 + prawn * 0.5);
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI + 0.4;
-      const px = Math.cos(a) * 22;
-      const py = -8 + Math.sin(a) * 12;
-      drawPrawn(ctx, px, py, 9, a, mix(C.prawnRaw, C.prawnCooked, prawn));
-    }
-    ctx.restore();
+  ctx.ellipse(0, 16, 168, 54, 0, 0, TAU);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(94, 66, 32, 0.5)';
+  ctx.lineWidth = 4;
+  for (let k = -6; k <= 6; k++) {
+    ctx.beginPath();
+    ctx.moveTo(k * 28, -40);
+    ctx.lineTo(k * 28, 72);
+    ctx.stroke();
   }
-
-  // outline and pleats on the crown
-  ctx.strokeStyle = withAlpha('#c9b98f', 0.5 + crystal * 0.3);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(-52 * s, 8 * s);
-  ctx.quadraticCurveTo(0, -52 * s, 52 * s, 8 * s);
-  ctx.stroke();
-
+  ctx.strokeStyle = 'rgba(226, 196, 140, 0.5)';
   ctx.lineWidth = 2;
-  for (let k = 1; k <= 6; k++) {
-    const u = k / 7;
-    const bx = -52 + u * 104;
-    const by = 8 - Math.sin(u * Math.PI) * 56;
+  for (let k = -2; k <= 2; k++) {
     ctx.beginPath();
-    ctx.moveTo(bx, by);
-    ctx.quadraticCurveTo(bx + 6, by + 10, bx + 2, by + 16);
+    ctx.moveTo(-170, 16 + k * 20);
+    ctx.lineTo(170, 16 + k * 20);
     ctx.stroke();
   }
-
   ctx.restore();
-}
-
-function drawPrawn(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number, color: string): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.fillStyle = color;
+  // rim highlight
+  ctx.strokeStyle = 'rgba(255, 244, 216, 0.55)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(0, 0, r, 0.3, Math.PI * 1.6);
-  ctx.lineTo(0, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  ctx.ellipse(0, 8, 178, 61, 0, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
 }
 
-function drawSteam(ctx: CanvasRenderingContext2D, t: number, strength: number): void {
+/** Rising steam: soft columns that widen and thin as they climb. */
+function drawSteam(ctx: CanvasRenderingContext2D, t: number, strength: number, baseY: number): void {
   ctx.save();
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 7; i++) {
-    const wisp = wispOffset(i);
-    const rise = ((t * wisp.speed) % 190);
-    const y = 60 - rise;
-    const fade = strength * clamp01(1 - rise / 190) * clamp01(rise / 30);
+  for (let i = 0; i < 9; i++) {
+    const w = wispOffset(i);
+    const rise = (t * w.speed + i * 40) % 230;
+    const y = baseY - rise;
+    const fade = strength * clamp01(1 - rise / 230) * clamp01(rise / 34);
     if (fade <= 0.02) continue;
-    ctx.strokeStyle = withAlpha('#ffffff', fade * 0.75);
-    ctx.lineWidth = 5 + Math.sin(t + wisp.phase) * 2;
+    const grow = 1 + rise / 90;
+    const sway = Math.sin(t * 1.1 + w.phase) * 16 * grow + w.drift * rise * 0.22;
+    const g = ctx.createRadialGradient(w.x + sway, y, 0, w.x + sway, y, 34 * grow);
+    g.addColorStop(0, `rgba(255, 255, 255, ${fade * 0.5})`);
+    g.addColorStop(0.6, `rgba(255, 255, 255, ${fade * 0.22})`);
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    const sway = Math.sin(t * 1.4 + wisp.phase) * 14;
-    ctx.moveTo(wisp.x * 0.7 + sway, y + 34);
-    ctx.quadraticCurveTo(wisp.x + sway * 1.6, y + 12, wisp.x * 0.8 + sway, y - 10);
-    ctx.stroke();
+    ctx.ellipse(w.x + sway, y, 30 * grow, 24 * grow, 0, 0, TAU);
+    ctx.fill();
   }
   ctx.restore();
 }
-
-function withAlpha(color: string, alpha: number): string {
-  if (color.startsWith('#')) {
-    const v = parseInt(color.slice(1), 16);
-    return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${clamp01(alpha)})`;
-  }
-  return color.replace('ALPHA', String(clamp01(alpha)));
-}
-

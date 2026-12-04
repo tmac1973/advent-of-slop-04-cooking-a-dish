@@ -105,9 +105,24 @@ let playing = true;
 let shownStep = -1;
 let last = performance.now();
 
+// Match the backing store to the element's real size and pixel ratio, so the
+// drawing stays crisp on retina screens and at any window width.
+function fitCanvas(): void {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const rect = cv.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width * dpr));
+  const h = Math.max(1, Math.round(rect.height * dpr));
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+}
+
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+
 function render(): void {
-  const context = ctx;
-  drawScene(context, cv.width, cv.height, { time, done: time >= TOTAL_SECONDS });
+  drawScene(ctx, cv.width, cv.height, { time, done: time >= TOTAL_SECONDS });
 
   const idx = stepIndexAt(time);
   if (idx !== shownStep) {

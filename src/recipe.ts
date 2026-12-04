@@ -31,7 +31,7 @@ export const STEPS: Step[] = [
   {
     title: 'Serve',
     seconds: 6,
-    fact: 'Eat them straight out of the steamer, with soy a drop or two of chilli oil. One bite, every time.',
+    fact: 'Eat them straight out of the steamer, with soy and a drop or two of chilli oil. One bite, every time.',
   },
 ];
 
