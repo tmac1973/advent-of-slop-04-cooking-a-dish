@@ -144,8 +144,10 @@ function frame(now: number): void {
   }
   render();
   if (time >= TOTAL_SECONDS && playing) {
+    // Reached the end: park on the last frame. The label stays in the
+    // play/pause pair so it never reads like the separate restart control.
     playing = false;
-    playBtn.textContent = 'Cook again';
+    playBtn.textContent = 'Play';
   }
   requestAnimationFrame(frame);
 }
