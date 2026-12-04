@@ -15,7 +15,7 @@ import {
   wrapShape,
 } from './anim';
 import { drawDumpling, drawDumplingSitting, drawFillingMass, drawPrawn, drawPrawnPiece } from './food';
-import { barrel, contact, gloss, litEllipse, rgba, TAU } from './shade';
+import { barrel, contact, flatDisc, gloss, litEllipse, rgba, TAU } from './shade';
 import { STEP_STARTS, STEPS } from './recipe';
 
 const WHOLE_PRAWNS = 6;
@@ -98,7 +98,12 @@ function drawWrapperStep(ctx: CanvasRenderingContext2D, t: number): void {
   const y = 6 - s.squash * 4;
 
   contact(ctx, 0, y + ry * 0.75, rx * 1.05, ry * 0.4, 0.24);
-  litEllipse(ctx, 0, y, rx, ry, '#fdf8ee', '#f0e6d1', '#cbb894', -0.36, 1.3);
+  // still a ball while squashing (dome light), a rolled sheet afterwards (flat)
+  if (s.squash < 0.7) {
+    litEllipse(ctx, 0, y, rx, ry, '#fdf8ee', '#f0e6d1', '#cbb894', -0.36, 1.3);
+  } else {
+    flatDisc(ctx, 0, y, rx, ry, '#fbf6ea', '#d9caa9');
+  }
   // rolled edge: a slightly firmer rim once the pin has been over it
   ctx.strokeStyle = rgba('#c2ad87', 0.5 + s.roll * 0.4);
   ctx.lineWidth = 2.2;
@@ -208,8 +213,8 @@ function drawFillingStep(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.moveTo(-62, 12);
     ctx.quadraticCurveTo(0, 21, 52, 10);
     ctx.stroke();
-    // handle
-    barrel(ctx, 74, -14, 46, 15, '#7d5c3c', '#4a3220');
+    // handle overlapping the blade so the joint cannot gape
+    barrel(ctx, 62, -6, 62, 16, '#7d5c3c', '#4a3220');
     ctx.restore();
   }
 
@@ -239,11 +244,11 @@ function drawWrapStep(ctx: CanvasRenderingContext2D, t: number): void {
   drawBoard(ctx);
   const s = wrapShape(t);
 
-  const rx = 104 * (0.55 + s.disc * 0.45);
-  const ry = 66 * (0.42 + s.disc * 0.58);
+  const rx = 78 * (0.72 + s.disc * 0.28);
+  const ry = 50 * (0.62 + s.disc * 0.38);
 
-  contact(ctx, 0, ry * 0.72, rx * 0.98, ry * 0.34, 0.22);
-  litEllipse(ctx, 0, 0, rx, ry, '#fdf8ee', '#f1e7d2', '#cbb894', -0.34, 1.3);
+  contact(ctx, 0, ry * 0.8, rx * 1.02, ry * 0.22, 0.16);
+  flatDisc(ctx, 0, 0, rx, ry, '#fbf6ea', '#d9caa9');
   ctx.strokeStyle = rgba('#c2ad87', 0.6);
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -280,9 +285,10 @@ function drawWrapStep(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.restore();
   }
 
-  // the dumpling body taking shape as the seam closes
+  // the dumpling body taking shape as the seam closes (it rests on the wrapper,
+  // so no cast shadow of its own here)
   if (s.seam > 0.02) {
-    drawDumplingSitting(ctx, 0, -6 * s.seam, 0.72 + s.seam * 0.28, 0, 0, s.pleats);
+    drawDumpling(ctx, 0, -6 * s.seam, 0.76 + s.seam * 0.3, 0, 0, s.pleats);
   }
 }
 
@@ -369,27 +375,50 @@ function drawServeStep(ctx: CanvasRenderingContext2D, t: number, state: SceneSta
 // ---------------------------------------------------------------- props
 
 function drawBoard(ctx: CanvasRenderingContext2D): void {
-  contact(ctx, 0, 96, 190, 34, 0.3);
-  litEllipse(ctx, 0, 22, 186, 126, '#d8ab74', '#bd8b52', '#8c6034', -0.3, 1.35);
-  litEllipse(ctx, 0, 12, 178, 118, '#e3bc85', '#c8965c', '#9c6c3c', -0.32, 1.32);
-  // grain
+  // A rectangular board, not an ellipse: the ellipse read as a baked potato.
+  const bx = -196;
+  const by = -96;
+  const bw = 392;
+  const bh = 196;
+  contact(ctx, 0, 104, 200, 26, 0.28);
+
   ctx.save();
-  ctx.globalAlpha = 0.28;
-  ctx.strokeStyle = '#8a5f31';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 34);
+  ctx.clip();
+
+  const g = ctx.createLinearGradient(0, by, 0, by + bh);
+  g.addColorStop(0, '#e4bd88');
+  g.addColorStop(0.45, '#c8965c');
+  g.addColorStop(1, '#a2763f');
+  ctx.fillStyle = g;
+  ctx.fillRect(bx, by, bw, bh);
+
+  // grain
+  ctx.globalAlpha = 0.22;
+  ctx.strokeStyle = '#7d5528';
   ctx.lineWidth = 1.6;
-  for (let k = 0; k < 7; k++) {
-    const y = -78 + k * 26;
+  for (let k = 0; k < 8; k++) {
+    const y = by + 14 + k * 25;
     ctx.beginPath();
-    ctx.moveTo(-170, y);
-    ctx.bezierCurveTo(-60, y + 7, 60, y - 7, 170, y + 4);
+    ctx.moveTo(bx, y);
+    ctx.bezierCurveTo(bx + bw * 0.33, y + 6, bx + bw * 0.66, y - 6, bx + bw, y + 3);
     ctx.stroke();
   }
   ctx.restore();
-  // rim light along the top edge
-  ctx.strokeStyle = 'rgba(255, 240, 210, 0.5)';
+
+  ctx.strokeStyle = 'rgba(122, 84, 42, 0.55)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(0, 12, 174, 114, 0, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.roundRect(bx, by, bw, bh, 34);
+  ctx.stroke();
+
+  // light along the top edge
+  ctx.strokeStyle = 'rgba(255, 241, 212, 0.5)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(bx + 40, by + 3);
+  ctx.lineTo(bx + bw - 40, by + 3);
   ctx.stroke();
 }
 

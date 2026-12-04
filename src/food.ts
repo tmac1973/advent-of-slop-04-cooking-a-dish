@@ -181,25 +181,34 @@ export function drawDumpling(
   ctx.fillRect(-60, 4, 120, 30);
   ctx.globalAlpha = 1;
 
-  // pleat folds along the crown seam
+  // pleats: a scalloped rope along the crown, each fold an overlapping arc
   const n = Math.max(0, Math.min(11, Math.round(pleats)));
   for (let k = 0; k < n; k++) {
-    const u = (k + 0.5) / 11;
-    const [bx, by] = quadAt(top, ctl, end, u);
-    ctx.strokeStyle = rgba(mix('#cbb994', '#e6dfd0', crystal), 0.75);
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = 'round';
+    const u0 = k / 11;
+    const u1 = (k + 1.35) / 11;
+    const [ax, ay] = quadAt(top, ctl, end, Math.min(1, u0));
+    const [bx, by] = quadAt(top, ctl, end, Math.min(1, u1));
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+
     ctx.beginPath();
-    ctx.moveTo(bx, by + 1);
-    ctx.quadraticCurveTo(bx + 3, by + 12, bx - 2, by + 19);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(255,255,255,${0.4 + crystal * 0.3})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(bx + 2.4, by + 2);
-    ctx.quadraticCurveTo(bx + 5.4, by + 12, bx + 1, by + 18);
+    ctx.moveTo(ax, ay + 2);
+    ctx.quadraticCurveTo(mx, my + 22, bx, by + 3);
+    ctx.quadraticCurveTo(mx, my + 7, ax, ay + 2);
+    ctx.closePath();
+    ctx.fillStyle = rgba(mix('#efe6d2', '#faf6ee', crystal), 0.92);
+    ctx.fill();
+    ctx.strokeStyle = rgba(mix('#c2ab7f', '#ded6c6', crystal), 0.85);
+    ctx.lineWidth = 1.6;
     ctx.stroke();
   }
+  // sheen kept inside the body so nothing floats past the silhouette
+  ctx.strokeStyle = `rgba(255, 253, 246, ${0.4 + crystal * 0.25})`;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(-8, 2, 34, Math.PI * 1.06, Math.PI * 1.44);
+  ctx.stroke();
   ctx.restore();
 
   // rim light on the crown
@@ -210,7 +219,6 @@ export function drawDumpling(
   ctx.quadraticCurveTo(ctl[0], ctl[1], end[0], end[1]);
   ctx.stroke();
 
-  gloss(ctx, 0, -14, 40, 26, 0.55 * clamp01(0.4 + crystal), 0.34);
   ctx.restore();
 }
 

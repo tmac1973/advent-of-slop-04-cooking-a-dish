@@ -63,6 +63,28 @@ export function litEllipse(
   ctx.restore();
 }
 
+/** Shading for a thin flat shape seen at an angle: light across it, no dome. */
+export function flatDisc(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  hi: string,
+  lo: string,
+): void {
+  ctx.save();
+  const g = ctx.createLinearGradient(x, y - ry, x, y + ry);
+  g.addColorStop(0, hi);
+  g.addColorStop(0.6, mix(hi, lo, 0.28));
+  g.addColorStop(1, lo);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(0.001, rx), Math.max(0.001, ry), 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Soft shadow an object casts where it meets a surface. */
 export function contact(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, a = 0.22): void {
   ctx.save();
