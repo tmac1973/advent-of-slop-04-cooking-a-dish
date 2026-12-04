@@ -22,8 +22,7 @@ it can be reasoned about without a browser.
 
 - Model: Claude (Anthropic), via the Haruspex Code assistant.
 - Agent: Haruspex, working from this repository's `AGENTS.md`.
-- Tokens: not measured exactly; roughly 100k input and 15k output tokens across the session
-  that created the repository and built the page.
+- Tokens: not measured. The work ran over several sittings in one long agent session.
 
 ## Commands
 
