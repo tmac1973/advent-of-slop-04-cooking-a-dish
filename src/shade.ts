@@ -5,9 +5,16 @@ import { clamp01 } from './anim';
 
 export const TAU = Math.PI * 2;
 
-function rgbOf(hex: string): [number, number, number] {
-  const v = parseInt(hex.slice(1), 16);
-  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+/** Accepts both '#rrggbb' and the 'rgb(r,g,b)' that mix() returns. */
+function rgbOf(color: string): [number, number, number] {
+  if (color.startsWith('#')) {
+    const v = parseInt(color.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+  const m = /rgba?\(([^)]+)\)/.exec(color);
+  if (m === null) return [0, 0, 0];
+  const p = m[1]!.split(',').map((n) => Math.round(Number(n.trim())));
+  return [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];
 }
 
 export function mix(a: string, b: string, t: number): string {

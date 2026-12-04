@@ -181,12 +181,12 @@ function drawFillingStep(ctx: CanvasRenderingContext2D, t: number): void {
   }
   ctx.restore();
 
-  // cleaver rocking over the bowl
+  // cleaver rocking down onto the filling
   if (s.chop > 0.02 && s.mix < 0.4) {
     const rock = s.knifeDown * 0.16;
-    const lift = (1 - s.chop) * 26;
+    const lift = (1 - s.chop) * 20 - s.knifeDown * 6;
     ctx.save();
-    ctx.translate(0, -74 - lift);
+    ctx.translate(0, -44 - lift);
     ctx.rotate(rock);
     contact(ctx, 0, 60 - lift * 0.4, 56, 8, 0.16);
     // blade
@@ -258,8 +258,9 @@ function drawWrapStep(ctx: CanvasRenderingContext2D, t: number): void {
       drawPrawnPiece(ctx, p.x, p.y, 7, k, 0);
     }
   }
-  if (s.mound > 0) {
-    drawFillingMass(ctx, 0, -2, 40 * s.mound + 8, 20 * s.mound + 5, 0, t);
+  if (s.mound > 0 && s.mound * (1 - s.seam) > 0.02) {
+    const show = s.mound * (1 - s.seam);
+    drawFillingMass(ctx, 0, -2, 40 * show + 8, 20 * show + 5, 0, t);
   }
 
   // the wrapper flap folding over the filling

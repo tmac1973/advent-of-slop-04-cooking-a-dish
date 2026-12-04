@@ -41,29 +41,30 @@ export function drawPrawn(
   ctx.closePath();
   ctx.fill();
 
-  // body: crescent between an outer and inner arc
-  const outer = 0.92;
-  const inner = 0.42;
-  ctx.beginPath();
-  ctx.arc(0, 0, outer, Math.PI * 0.12, Math.PI * 0.92);
-  ctx.arc(0, -0.34, inner, Math.PI * 0.86, Math.PI * 0.16, true);
-  ctx.closePath();
+  // body: a fat crescent, drawn as a thick round-capped arc so it reads as a
+  // curled prawn rather than a sector of a ring.
+  const mid = 0.6;
+  const band = 0.52;
   const g = ctx.createLinearGradient(0, -0.5, 0, 0.7);
   g.addColorStop(0, hi);
   g.addColorStop(0.55, body);
   g.addColorStop(1, lo);
-  ctx.fillStyle = g;
-  ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = band;
+  ctx.strokeStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, mid, Math.PI * 0.1, Math.PI * 1.0);
+  ctx.stroke();
 
-  // segment bands
-  ctx.strokeStyle = rgba(mix('#8b8177', '#d8593a', cook), 0.5);
+  // segment bands across the body
+  ctx.strokeStyle = rgba(mix('#8b8177', '#d8593a', cook), 0.45);
   ctx.lineWidth = 0.09;
   ctx.lineCap = 'round';
   for (let k = 0; k < 4; k++) {
-    const a = Math.PI * (0.24 + k * 0.17);
+    const a = Math.PI * (0.2 + k * 0.2);
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * inner * 1.05, -0.34 + Math.sin(a) * inner * 1.05);
-    ctx.lineTo(Math.cos(a) * outer * 0.94, Math.sin(a) * outer * 0.94);
+    ctx.moveTo(Math.cos(a) * (mid - band * 0.44), Math.sin(a) * (mid - band * 0.44));
+    ctx.lineTo(Math.cos(a) * (mid + band * 0.44), Math.sin(a) * (mid + band * 0.44));
     ctx.stroke();
   }
 
@@ -71,7 +72,7 @@ export function drawPrawn(
   ctx.strokeStyle = `rgba(255,255,255,${0.3 + cook * 0.2})`;
   ctx.lineWidth = 0.1;
   ctx.beginPath();
-  ctx.arc(0, -0.1, 0.66, Math.PI * 0.3, Math.PI * 0.62);
+  ctx.arc(0, 0, mid + band * 0.2, Math.PI * 0.35, Math.PI * 0.7);
   ctx.stroke();
 
   ctx.restore();
@@ -160,17 +161,17 @@ export function drawDumpling(
   ctx.save();
   ctx.clip();
   litEllipse(ctx, 0, -12, 58, 44, skinHi, skinMid, skinLo, -0.36, 1.3);
-  ctx.globalAlpha = 0.55 + crystal * 0.45;
 
-  // the prawns inside, visible as the skin clears
-  if (crystal > 0.05) {
-    for (let k = 0; k < 4; k++) {
-      const a = Math.PI * (0.2 + k * 0.22);
-      const px = Math.cos(a) * 20 - 4;
-      const py = -8 + Math.sin(a) * 9;
-      drawPrawn(ctx, px, py, 11, a + Math.PI * 0.9, prawn);
-    }
+  // prawns sit behind the skin, then a wash of dough is laid over them: opaque
+  // paste when raw, almost clear once steamed to glass.
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI * (0.2 + k * 0.22);
+    const px = Math.cos(a) * 20 - 4;
+    const py = -8 + Math.sin(a) * 9;
+    drawPrawn(ctx, px, py, 11, a + Math.PI * 0.9, prawn);
   }
+  ctx.fillStyle = rgba(mix('#efe4cd', '#f7f3ea', crystal), 1 - crystal * 0.78);
+  ctx.fillRect(-60, -60, 120, 100);
 
   // belly shadow so it sits in the light
   const shade = ctx.createLinearGradient(0, 4, 0, 30);
