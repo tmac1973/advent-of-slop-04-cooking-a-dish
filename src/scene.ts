@@ -300,8 +300,9 @@ function drawSteamStep(ctx: CanvasRenderingContext2D, t: number, state: SceneSta
   const steam = state.done ? 1 : clamp01(t / (total * 0.8));
   const { crystal, prawn } = steamed(steam);
 
-  // the pot of boiling water the basket stands in
-  litEllipse(ctx, 0, 74, 210, 54, '#8e9aa6', '#5f6b78', '#39424c', -0.3, 1.35);
+  // the basket rests on the stove: a soft ground shadow only. A drawn pot rim
+  // always pokes out at the sides, wider than the basket it sits behind.
+  contact(ctx, 0, 86, 196, 24, 0.34);
   drawBasket(ctx);
 
   const spots: [number, number][] = [
@@ -520,13 +521,14 @@ function drawSteam(ctx: CanvasRenderingContext2D, t: number, strength: number, b
     if (fade <= 0.02) continue;
     const grow = 1 + rise / 90;
     const sway = Math.sin(t * 1.1 + w.phase) * 16 * grow + w.drift * rise * 0.22;
-    const g = ctx.createRadialGradient(w.x + sway, y, 0, w.x + sway, y, 34 * grow);
-    g.addColorStop(0, `rgba(255, 255, 255, ${fade * 0.5})`);
-    g.addColorStop(0.6, `rgba(255, 255, 255, ${fade * 0.22})`);
-    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    // cool-tinted vapour: plain white is invisible on the warm background
+    const g = ctx.createRadialGradient(w.x + sway, y, 0, w.x + sway, y, 36 * grow);
+    g.addColorStop(0, `rgba(222, 235, 247, ${fade * 0.85})`);
+    g.addColorStop(0.55, `rgba(228, 239, 249, ${fade * 0.42})`);
+    g.addColorStop(1, 'rgba(232, 241, 250, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(w.x + sway, y, 30 * grow, 24 * grow, 0, 0, TAU);
+    ctx.ellipse(w.x + sway, y, 32 * grow, 26 * grow, 0, 0, TAU);
     ctx.fill();
   }
   ctx.restore();

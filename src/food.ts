@@ -164,13 +164,22 @@ export function drawDumpling(
 
   // prawns sit behind the skin, then a wash of dough is laid over them: opaque
   // paste when raw, almost clear once steamed to glass.
-  for (let k = 0; k < 4; k++) {
-    const a = Math.PI * (0.2 + k * 0.22);
-    const px = Math.cos(a) * 20 - 4;
-    const py = -8 + Math.sin(a) * 9;
-    drawPrawn(ctx, px, py, 11, a + Math.PI * 0.9, prawn);
+  // the prawns glow through the skin as soft blushes, never as cut-outs
+  const show = 0.12 + crystal * 0.6;
+  for (let k = 0; k < 3; k++) {
+    const px = -18 + k * 17;
+    const py = -14 + (k % 2) * 9;
+    const tone = mix('#c9b8ab', '#ff8a5e', prawn);
+    const g = ctx.createRadialGradient(px, py, 0, px, py, 21);
+    g.addColorStop(0, rgba(tone, 0.7 * show));
+    g.addColorStop(1, rgba(tone, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 21, 14, 0.3 * k, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.fillStyle = rgba(mix('#efe4cd', '#f7f3ea', crystal), 1 - crystal * 0.78);
+  // a veil of dough over the top: opaque paste when raw, near-clear once glassy
+  ctx.fillStyle = rgba(mix('#efe4cd', '#f8f4ee', crystal), 1 - crystal * 0.5);
   ctx.fillRect(-60, -60, 120, 100);
 
   // belly shadow so it sits in the light
